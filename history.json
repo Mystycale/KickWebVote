@@ -61,5 +61,129 @@
         "NoviaDeHard"
       ]
     }
+  },
+  {
+    "poll_id": "F5550B50",
+    "question": "QUE VEMOS LOS DOMINGOS",
+    "options": [
+      "TANYA",
+      "DANMACHI"
+    ],
+    "channel": "hqrdnoise",
+    "max_votes_per_user": 1,
+    "started_at": "2026-05-24T21:21:05.236628",
+    "ended_at": "2026-05-24T21:23:24.395274",
+    "total_votes": 20,
+    "counts": {
+      "1": 10,
+      "2": 10
+    },
+    "options_summary": [
+      {
+        "index": 1,
+        "label": "TANYA",
+        "votes": 10,
+        "percent": 50.0,
+        "voters": [
+          "mystycc",
+          "miguel_JM07",
+          "DCOPNLOL",
+          "JeremyRamos74",
+          "BRAYAN_c23",
+          "asdneos",
+          "erhjsyfhjg23",
+          "NPC_real",
+          "asuyda7gfda",
+          "gustavox32x"
+        ]
+      },
+      {
+        "index": 2,
+        "label": "DANMACHI",
+        "votes": 10,
+        "percent": 50.0,
+        "voters": [
+          "JairoPapi18",
+          "0Kael",
+          "Quindyna",
+          "Faraon_614",
+          "tupapimasnai",
+          "ratamanchedota",
+          "J34NC4",
+          "N_a_y_e_r",
+          "Abraham492",
+          "Jorge_DR"
+        ]
+      }
+    ],
+    "voters_by_option": {
+      "2": [
+        "JairoPapi18",
+        "0Kael",
+        "Quindyna",
+        "Faraon_614",
+        "tupapimasnai",
+        "ratamanchedota",
+        "J34NC4",
+        "N_a_y_e_r",
+        "Abraham492",
+        "Jorge_DR"
+      ],
+      "1": [
+        "mystycc",
+        "miguel_JM07",
+        "DCOPNLOL",
+        "JeremyRamos74",
+        "BRAYAN_c23",
+        "asdneos",
+        "erhjsyfhjg23",
+        "NPC_real",
+        "asuyda7gfda",
+        "gustavox32x"
+      ]
+    }
+  },
+  {
+    "poll_id": "57958579",
+    "question": "que anime se queda",
+    "options": [
+      "HORIMIYA",
+      "The Rising of the Shield Hero",
+      "Saga of Tanya the Evil Season 2"
+    ],
+    "channel": "hqrdnoise",
+    "max_votes_per_user": 1,
+    "started_at": "2026-10-24T23:11:45.238040",
+    "ended_at": "2026-10-24T23:12:23.281157",
+    "total_votes": 0,
+    "counts": {
+      "1": 0,
+      "2": 0,
+      "3": 0
+    },
+    "options_summary": [
+      {
+        "index": 1,
+        "label": "HORIMIYA",
+        "votes": 0,
+        "percent": 0,
+        "voters": []
+      },
+      {
+        "index": 2,
+        "label": "The Rising of the Shield Hero",
+        "votes": 0,
+        "percent": 0,
+        "voters": []
+      },
+      {
+        "index": 3,
+        "label": "Saga of Tanya the Evil Season 2",
+        "votes": 0,
+        "percent": 0,
+        "voters": []
+      }
+    ],
+    "voters_by_option": {}
   }
 ]

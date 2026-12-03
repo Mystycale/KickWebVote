@@ -25,11 +25,13 @@ class Votation:
         self.started_at_iso = datetime.now().isoformat()
         self.ended_at_iso: Optional[str] = None
         self.active = True
-        # nick -> list of option indices (1-based)
+        # nick_lower -> list of option indices (1-based)
         self.votes_by_kick: Dict[str, List[int]] = {}
+        # nick_lower -> display username
+        self.display_names: Dict[str, str] = {}
         self.counts: Counter = Counter()
-        # ordered list of recent voters for live display
-        self.voter_order: List[str] = []
+        # ordered list of recent voter keys for live display
+        self.voter_order_keys: List[str] = []
 
     # ------------------------------------------------------------------
     def try_vote(self, kick_nick: str, option_index: int) -> bool:
@@ -37,16 +39,25 @@ class Votation:
             return False
         if not (1 <= option_index <= len(self.options)):
             return False
-        user_votes = self.votes_by_kick.get(kick_nick, [])
+
+        nick_str = str(kick_nick).strip()
+        user_key = nick_str.lower()
+        if not user_key:
+            return False
+
+        user_votes = self.votes_by_kick.get(user_key, [])
         if len(user_votes) >= self.max_votes_per_user:
             return False
         if option_index in user_votes:
             return False
+
         user_votes.append(option_index)
-        self.votes_by_kick[kick_nick] = user_votes
+        self.votes_by_kick[user_key] = user_votes
+        self.display_names[user_key] = nick_str
         self.counts[option_index] += 1
-        if kick_nick not in self.voter_order:
-            self.voter_order.append(kick_nick)
+
+        if user_key not in self.voter_order_keys:
+            self.voter_order_keys.append(user_key)
         return True
 
     def finalize(self):
@@ -59,17 +70,18 @@ class Votation:
 
     def voters_by_option(self) -> Dict[int, List[str]]:
         byopt: Dict[int, List[str]] = defaultdict(list)
-        for nick, opts in self.votes_by_kick.items():
+        for user_key, opts in self.votes_by_kick.items():
+            disp = self.display_names.get(user_key, user_key)
             for opt in opts:
-                byopt[opt].append(nick)
+                byopt[opt].append(disp)
         return dict(byopt)
 
     def total_votes(self) -> int:
         return sum(self.counts.values())
 
     def recent_voters(self, n: int = 5) -> List[dict]:
-        latest = self.voter_order[-n:][::-1]
-        return [{"username": v} for v in latest]
+        latest = self.voter_order_keys[-n:][::-1]
+        return [{"username": self.display_names.get(k, k)} for k in latest]
 
     # ------------------------------------------------------------------
     def to_ws_payload(self) -> dict:

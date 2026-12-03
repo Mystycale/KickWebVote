@@ -5,6 +5,11 @@ import asyncio
 if sys.platform == 'win32':
     # Esto DEBE ir antes de cualquier otra importación de asyncio o fastapi
     asyncio.set_event_loop_policy(asyncio.WindowsProactorEventLoopPolicy())
+    try:
+        sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+        sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+    except Exception:
+        pass
 
 print(">>> DEBUG: CARGANDO MAIN.PY...", file=sys.stderr, flush=True)
 
@@ -53,9 +58,6 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Kick Vote Web", lifespan=lifespan)
 
 # ---------------------------------------------------------------------------
-# Global state
-# ---------------------------------------------------------------------------
-# ---------------------------------------------------------------------------
 # Global state & Config
 # ---------------------------------------------------------------------------
 DEFAULT_CHANNEL = ""  # Déjalo vacío para elegirlo en la web, o pon un nombre para auto-inicio
@@ -65,6 +67,61 @@ kick_message_queue: asyncio.Queue = asyncio.Queue()
 ws_clients: List[WebSocket] = []
 listener_task: Optional[asyncio.Task] = None
 listener_stop_event: Optional[asyncio.Event] = None
+
+
+# ---------------------------------------------------------------------------
+# Vote Parser Helper
+# ---------------------------------------------------------------------------
+def parse_vote(content: str, options: List[str]) -> Optional[int]:
+    """
+    Interpreta el mensaje del chat para determinar la opción votada (1-based index).
+    Soporta:
+      - Números directos: "1", "2"
+      - Con prefijos/sufijos: "#1", "!1", "/1", "1.", "1)", "-1"
+      - Comandos: "!vote 1", "voto 1", "opcion 1", "!votar 2", "vote: 3"
+      - Comienzo de mensaje: "1 horimiya", "2 - shield hero"
+      - Nombre textual de la opción (insensible a mayúsculas/minúsculas): "horimiya"
+    """
+    if not content or not options:
+        return None
+
+    num_options = len(options)
+    # Limpiar tags HTML si existen
+    clean = re.sub(r'<[^>]*>', '', str(content)).strip()
+    # Limpiar formato de emotes de Kick [emote:ID:nombre]
+    clean_no_emotes = re.sub(r'\[emote:[^\]]+\]', '', clean).strip()
+    if not clean_no_emotes:
+        return None
+
+    # 1. Número exacto con o sin prefijo/sufijo típico
+    m = re.match(r'^[!#/\\-]?\s*(\d+)\s*[.)\-:]?$', clean_no_emotes)
+    if m:
+        idx = int(m.group(1))
+        if 1 <= idx <= num_options:
+            return idx
+
+    # 2. Sintaxis de comando: "!vote 1", "voto 2", "opcion 3"
+    m = re.match(r'^(?:!voto|!vote|!votar|voto|vote|votar|opcion|opción)\s*[:=]?\s*#?\s*(\d+)\b', clean_no_emotes, re.IGNORECASE)
+    if m:
+        idx = int(m.group(1))
+        if 1 <= idx <= num_options:
+            return idx
+
+    # 3. Comienza con número seguido de delimitador o texto: "1 horimiya"
+    m = re.match(r'^[!#/\\-]?\s*(\d+)(?:[.\-:\s]|$)', clean_no_emotes)
+    if m:
+        idx = int(m.group(1))
+        if 1 <= idx <= num_options:
+            return idx
+
+    # 4. Coincidencia directa con el texto de la opción
+    clean_lower = clean_no_emotes.lower().strip(" !.,:;?-_")
+    for i, opt in enumerate(options, start=1):
+        opt_clean = opt.lower().strip(" !.,:;?-_")
+        if opt_clean and (clean_lower == opt_clean):
+            return i
+
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -123,27 +180,23 @@ async def votation_consumer():
         try:
             created, kick_user, content = await kick_message_queue.get()
             if current_votation and current_votation.active:
-                # Clean HTML tags if present (e.g. <p>1</p>)
                 clean_content = re.sub(r'<[^>]*>', '', str(content)).strip()
-                print(f"[Consumer] Got message from {kick_user}: {clean_content}")
-                
-                m = re.match(r"^(\d+)$", clean_content)
-                if m:
-                    option_idx = int(m.group(1))
+                print(f"[Consumer] Mensaje recibido de {kick_user}: {clean_content}", flush=True)
+
+                option_idx = parse_vote(content, current_votation.options)
+                if option_idx is not None:
                     accepted = current_votation.try_vote(kick_user, option_idx)
                     if accepted:
-                        print(f"[Consumer] Vote accepted for {kick_user}: {option_idx}")
+                        opt_label = current_votation.options[option_idx - 1]
+                        print(f"[Consumer] -> Voto CONTADO para {kick_user}: Opción {option_idx} ({opt_label})", flush=True)
                         payload = current_votation.to_ws_payload()
                         payload["recent_voters"] = current_votation.recent_voters(5)
                         await broadcast(payload)
                     else:
-                        print(f"[Consumer] Vote REJECTED for {kick_user}: {option_idx} (Invalid option or already voted)")
+                        print(f"[Consumer] -> Voto NO acumulado para {kick_user}: Opción {option_idx} (Ya votó o límite alcanzado)", flush=True)
         except Exception as e:
-            print("Consumer error:", e)
+            print("[Consumer] Error:", e, flush=True)
         await asyncio.sleep(0)
-
-
-# (El bloque lifespan arriba ya maneja el inicio)
 
 
 async def start_kick_session(channel: str):
@@ -164,8 +217,10 @@ async def start_kick_session(channel: str):
 
     # Limpiar cola
     while not kick_message_queue.empty():
-        try: kick_message_queue.get_nowait()
-        except asyncio.QueueEmpty: break
+        try:
+            kick_message_queue.get_nowait()
+        except asyncio.QueueEmpty:
+            break
     
     current_channel = channel
     listener_stop_event = asyncio.Event()
@@ -179,7 +234,7 @@ async def start_kick_session(channel: str):
         try:
             t.result()
         except Exception as e:
-            print(f"[Main] Listener task failed: {e}")
+            print(f"[Main] Listener task failed: {e}", flush=True)
     listener_task.add_done_callback(on_listener_done)
     
     await broadcast({"type": "session_info", "channel": channel})

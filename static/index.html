@@ -1739,6 +1739,16 @@
 
       if (data.type === 'poll_started' || data.type === 'vote_update') {
         state.currentPoll = data;
+        if (data.active) {
+          const activeView = document.querySelector('.view.active');
+          if (!activeView || activeView.id !== 'view-active') {
+            document.getElementById('active-question').textContent = data.question || 'Votación';
+            document.getElementById('active-sub').textContent =
+              `Canal: ${state.channel || data.channel} · Escribe el número de tu opción en el chat`;
+            initActiveChart(data.options);
+            goTo('view-active');
+          }
+        }
         updateActiveView(data);
       }
 
